@@ -1,7 +1,6 @@
 require('dotenv').config();
 const { google } = require('googleapis');
 const axios = require('axios');
-const { errorWithCode } = require('@slack/web-api/dist/errors');
 
 class TaisyokuMessageGenerator {
   constructor() {
@@ -36,7 +35,7 @@ class TaisyokuMessageGenerator {
     try {
       const response = await this.sheets.spreadsheets.values.get({
         spreadsheetId: this.spreadsheetId,
-        range: `${this.sheetName}!A3:H150`, // 3行目から150行目まで
+        range: `${this.sheetName}!A3:L150`, // 3行目から150行目まで（OK列まで含む）
       });
 
       const rows = response.data.values || [];
@@ -58,6 +57,10 @@ class TaisyokuMessageGenerator {
           tone: row[5] || '', // トーン
           memory: row[6] || '', // 思い出
           finalMessage: row[7] || '', // 最終文言
+          gptMessage: row[8] || '', // メッセージ(ChatGPT)
+          claudeMessage: row[9] || '', // メッセージ(Claude)
+          finalMessage: row[10] || '', // 最終
+          ok: row[11] || '', // OK列
           rowIndex: i + 3 // 実際のスプレッドシートの行番号
         });
       }
@@ -213,9 +216,26 @@ class TaisyokuMessageGenerator {
       const data = await this.getSpreadsheetData();
       console.log(`Found ${data.length} people to process`);
 
+      let processedCount = 0;
+      let skippedCount = 0;
+
       for (let i = 0; i < data.length; i++) {
         const person = data[i];
         console.log(`Processing ${i + 1}/${data.length}: ${person.addressee}`);
+
+        // OK列がチェックされている場合はスキップ
+        if (person.ok && person.ok.toString().toLowerCase() === 'true') {
+          console.log(`⏭️ Skipped: ${person.addressee} (OK列がチェック済み)`);
+          skippedCount++;
+          continue;
+        }
+
+        // 宛先が空の場合はスキップ
+        if (!person.addressee || person.addressee.trim() === '') {
+          console.log(`⏭️ Skipped: ${person.addressee} (宛先が空)`);
+          skippedCount++;
+          continue;
+        }
 
         try {
           const prompt = this.buildPrompt(person);
@@ -230,6 +250,7 @@ class TaisyokuMessageGenerator {
           await this.updateSpreadsheet(person.rowIndex, gptMessage, claudeMessage);
 
           console.log(`✓ Completed: ${person.addressee}`);
+          processedCount++;
 
           // API制限を考慮して少し待機
           await new Promise(resolve => setTimeout(resolve, 1000));
@@ -242,7 +263,8 @@ class TaisyokuMessageGenerator {
       }
 
       console.log('Message generation process completed!');
-      return { success: true, processed: data.length };
+      console.log(`Processed: ${processedCount}, Skipped: ${skippedCount}`);
+      return { success: true, processed: processedCount, skipped: skippedCount };
 
     } catch (error) {
       console.error('Error in main process:', error.message);
