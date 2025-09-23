@@ -224,7 +224,7 @@ class TaisyokuMessageGenerator {
         console.log(`Processing ${i + 1}/${data.length}: ${person.addressee}`);
 
         // OK列がチェックされている場合はスキップ
-        if (person.ok && person.ok.toString().toLowerCase() === 'OK') {
+        if (person.ok && person.ok.toString() === 'OK') {
           console.log(`⏭️ Skipped: ${person.addressee} (OK列がチェック済み)`);
           skippedCount++;
           continue;
