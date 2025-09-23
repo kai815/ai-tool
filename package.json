@@ -1,0 +1,30 @@
+{
+  "name": "garmin-connect-api",
+  "version": "1.0.0",
+  "description": "Garmin Connect APIを使用してデータを取得するツール",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "spreadsheet": "node spreadsheet.js",
+    "taisyoku": "node taisyokuAiMessage.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@slack/web-api": "^6.10.0",
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "garmin-connect": "^1.6.2",
+    "googleapis": "^128.0.0"
+  },
+  "keywords": [
+    "garmin",
+    "connect",
+    "api",
+    "fitness",
+    "health",
+    "slack",
+    "spreadsheet"
+  ],
+  "author": "",
+  "license": "MIT"
+}
