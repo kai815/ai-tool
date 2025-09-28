@@ -9,16 +9,17 @@ class TaisyokuMessageGenerator {
     this.sheetName = process.env.GOOGLE_SHEET_NAME || 'Sheet1'; // デフォルトはSheet1
     this.openaiApiKey = process.env.OPENAI_API_KEY;
     this.anthropicApiKey = process.env.ANTHROPIC_API_KEY;
-    this.messageTemplate = `お疲れ様です。DMで失礼します。
+    this.messageTemplate = `
+お疲れ様です。突然のDM失礼します。
 コーポレート連絡会議に公開されている通りですが、次の挑戦のため、10月末で退職することになりました🙏
 最終出社は9月30日(火)です。
 
-{呼び方}さんには
+{呼び方}さん
 {思い出}
 
-お世話になりました。
+{最終文言}
 
-残りの日々は少ないですが、よろしくお願いします🙇‍♂️`
+残りわずかですが、少しでも何か残すので、引き続きよろしくお願いします！`
 
   }
 
@@ -40,6 +41,7 @@ class TaisyokuMessageGenerator {
 
       const rows = response.data.values || [];
       const processedData = [];
+      console.error('rows.length', rows.length);
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -74,36 +76,45 @@ class TaisyokuMessageGenerator {
 
   // プロンプトテンプレートを取得
   getPromptTemplate(relationship) {
-    const baseTemplate = `あなたは退職メッセージを作成するアシスタントです。
+    const base = `
+  あなたは退職メッセージを作成するプロ編集者です。出力は**プレーンテキストのみ**で、箇条書き・記号・Markdownなし。
+  
+  制約:
+  - 冒頭に「DMで失礼します」等、自然な一言を含める
+  - 「最終出社は2025年9月30日（火）」と「10月末で退職」の情報を**それぞれ一度だけ**自然に含める
+  - 敬称は必ず「{呼び方}さん」で統一
+  - 文量は5〜8文、絵文字はテンプレ内にある場合のみ使う
+  - {最終文言}が空なら自然な締めを1文入れる
+  
+  入力:
+  - 敬語レベル: {敬語レベル}
+  - 関係性: {関係性}
+  - トーン: {トーン}
+  - 思い出: {思い出}
+  - 最終文言: {最終文言}
+  - 呼び方: {呼び方}
+  
+  テンプレート本文:
+  ${this.messageTemplate}
+  
+  指示:
+  - テンプレートの {呼び方} / {思い出} を入力に合わせて正しく差し替え
+  - {思い出} が空の場合は、一般化した感謝（例: 日頃のレビュー支援 など）を1文で補う
+  - {最終文言} が空のときは、関係性に応じた自然な締めを入れる
+  `;
 
-以下の情報とテンプレートを基に、退職メッセージを作成してください。
+    const tail =
+      relationship === '上司' || relationship === '役員'
+        ? '文体は丁寧。「〜いたします」「〜申し上げます」を優先し、今後もご相談の可能性へ配慮を添える。'
+        : relationship === '部下'
+          ? '温かく、成長の後押しと今後の活躍への期待を明確に。'
+          : relationship === '同期'
+            ? '親しみのあるトーンで、関係継続の一言（ごはん・連絡など）を自然に含める。'
+            : '礼儀正しく簡潔に、協働への感謝と前向きな余韻を残す。';
 
-敬語レベル: {敬語レベル}
-
-関係性: {関係性}
-
-トーン: {トーン}
-
-思い出: {思い出}
-
-最終文言: {最終文言}
-
-呼び方：{呼び方}
-
-テンプレート：${this.messageTemplate}
-テンプレートの中身の{呼び方}と{思い出}は、実際のデータに合わせて変更してください。
-思い出のところでも適切に改行を入れてください。
-`;
-
-    const relationshipSpecificTemplates = {
-      '上司': baseTemplate + `メッセージは丁寧で感謝の気持ちを込めて、今後もお世話になることを伝える内容にしてください。`,
-      '同期': baseTemplate + `メッセージは親しみやすく、一緒に過ごした時間への感謝を込めて、今後も関係を続けたい旨を伝える内容にしてください。`,
-      '部下': baseTemplate + `メッセージは温かみがあり、成長への期待と応援の気持ちを込めて、今後の活躍を願う内容にしてください。`,
-      '役員': baseTemplate + `メッセージは丁寧で感謝の気持ちを込めて、今後もよろしくお願いしますという内容にしてください。`
-    };
-
-    return relationshipSpecificTemplates[relationship] || relationshipSpecificTemplates['役員'];
+    return `${base}\n${tail}`.trim();
   }
+
 
   // プロンプトにデータを埋め込む
   buildPrompt(data) {
@@ -225,7 +236,7 @@ class TaisyokuMessageGenerator {
 
         // OK列がチェックされている場合はスキップ
         if (person.ok && person.ok.toString() === 'OK') {
-          console.log(`⏭️ Skipped: ${person.addressee} (OK列がチェック済み)`);
+          console.log(`⏭️ Skipped: ${person.addressee} (OK列がチェック済み) ${person.ok}`);
           skippedCount++;
           continue;
         }
